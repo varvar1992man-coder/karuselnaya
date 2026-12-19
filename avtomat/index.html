@@ -79,10 +79,223 @@ async function openMachine(code, auto) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.key) throw new Error(j.error || 'Код не подошёл.');
     const buf = new Uint8Array(await (await fetch('machine.bin', { cache: 'no-cache' })).arrayBuffer());
-    const html = await decrypt(b64(j.key), buf);
+    function upgradeCarousel(html){
+ if(html.includes('id="editCard"'))return html;
+ const put=(a,b)=>{if(!html.includes(a))throw Error('Missing '+a.slice(0,38));html=html.replace(a,()=>b)};
+ put('if(!m){ if(cur&&last',String.raw`if(!m && cur && last){
+   const part=last==='slide'?cur.slides.at(-1):/обложка|заголовок/.test(last)?cur.cover:cur.final;
+   const key=part===cur.cover?'accent':part===cur.final?'word':'text';
+   if(part){part[key]=(part[key]?part[key]+'\n':'')+raw.trim();continue;}
+ }
+ if(!m){ if(cur&&last`);
+ put("const [a,b]=m[3]", "const [a,...rest]=m[3]");
+ put("last=kind.startsWith","const b=rest.join(' | ');last=kind.startsWith");
+ put("word:(b||'').replace(/[«»\"']/g,'')","word:/\\s/.test(b)?b:(b||'').replace(/^[«\"']|[»\"']$/g,'')");
+ put('const blobs=[],urls=[];', 'const frames=[],blobs=[],urls=[];');
+ const from=html.indexOf("if(it.k==='cover')L.cover"),end=html.indexOf("const b=await toBlob(cv)",from);
+ if(from<0||end<0||end-from>480)throw Error('renderer');
+ html=html.slice(0,from)+"const frame={L,st,p:ph(n),n,total:seq.length,k:it.k,data:{...(it.s||(n?c.final:c.cover)||{})},opt:{},grad:GRAD}; frames.push(frame); if(!paintCard(ctx,frame)){urls.forEach(u=>URL.revokeObjectURL(u));building=false;M.classList.remove('on');$('go').disabled=false;$('saveAll').disabled=!results.length;$('stage').classList.remove('show');document.documentElement.style.overflow='';err.hidden=false;err.textContent='Карусель '+(i+1)+', слайд '+(n+1)+': текст не помещается. Раздели его на два слайда и собери ещё раз.';err.scrollIntoView({block:'center'});return;}\n      "+html.slice(end);
+ put('results.push({name,title,blobs','results.push({frames,name,title,blobs');
+ put('w.appendChild(sel);t.appendChild(w);','w.appendChild(sel);photoTools(w,d,i);t.appendChild(w);');
+ put('while(n<tot-1&&m[n])n++;if(n<tot-1)','while(n<tot&&m[n])n++;if(n<tot)');
+
+ put('<div class="zlay">','<div class="zlay"><button class="zbtn" id="editCard">Настроить слайд</button></div><div class="zlay">');
+ put("if($('zoom').hidden)return;if(e.key", "if($('cardDialog')?.open||$('zoom').hidden)return;if(e.key");
+ put('function openViewer(', '('+cardModule.toString()+')();\nfunction openViewer(');
+
+ return html;
+}
+function cardModule(){
+ const D=document,make=t=>D.createElement(t);
+ const css=make('style');css.textContent=`
+ #thumbs .th{width:88px;align-items:stretch}#thumbs .ti{width:100%;position:relative}
+ #thumbs .th button.kt{padding:5px 2px;font:600 12px system-ui;border:0;border-radius:7px;background:#f3edf9;color:#372647;min-height:32px;touch-action:manipulation}
+ #thumbs .th.drop{outline:3px solid #bf57ab;border-radius:9px}
+ #cardDialog{box-sizing:border-box;max-width:760px;width:96vw;max-height:94dvh;padding:16px;border:0;border-radius:20px;color:#342738;background:#fffaf7;font:15px system-ui;overscroll-behavior:contain}
+ #cardDialog::backdrop{background:#151021c9}
+ #cardDialog canvas{display:block;width:100%;max-width:36vh;max-width:36dvh;aspect-ratio:3/4;margin:auto;border-radius:12px;touch-action:none}
+ #cardDialog .fields{display:grid;gap:10px;min-width:0}
+ #cardDialog textarea,#cardDialog input[type=range]{box-sizing:border-box;display:block;width:100%;font:16px system-ui;accent-color:#853c72}
+ #cardDialog textarea{color:#302436;background:white;border:1px solid #dacdd7;border-radius:9px;padding:7px;resize:vertical}
+ #cardDialog button{background:#efe5ee;color:#462840;border:none;border-radius:11px;font:600 14px system-ui;padding:11px 10px}
+ #cardDialog button.active,#cardDialog #commitCard{color:white;background:#743463}
+ #cardDialog button:disabled{opacity:.45}
+ #cardDialog .actions{display:flex;gap:6px;justify-content:space-between}
+ #cardDialog .bottom{position:sticky;bottom:-16px;padding:12px 0;background:#fffaf7}
+ #cardDialog [hidden]{display:none!important}
+ #cardWarn{color:#9a3025}
+ @media(min-width:680px){#cardDialog .gridK{display:grid;grid-template-columns:1fr 1fr;gap:16px}#cardDialog canvas{max-width:100%}}
+ `;D.head.append(css);
+ let chosen=null;
+ function sync(){chosen=null;renderThumbs();refresh();stale()}
+ function swap(i,j){
+   if(i===j||!photos[i]||!photos[j])return;
+   const a=photos[i],b=photos[j];[a.slot,b.slot]=[b.slot,a.slot];photos[i]=b;photos[j]=a;sync()
+ }
+ window.photoTools=(w,d,i)=>{
+   w.dataset.photo=i;d.style.touchAction='none';
+   const button=(label,fn)=>{const b=make('button');b.type='button';b.className='kt';b.textContent=label;b.onclick=fn;w.append(b);return b};
+   const p=photos[i];
+   button('Заменить',()=>{const f=make('input');f.type='file';f.accept='image/*';f.onchange=async()=>{
+     if(!f.files[0])return;const url=URL.createObjectURL(f.files[0]),img=new Image();img.src=url;
+     try{await img.decode();if(!photos.includes(p)){URL.revokeObjectURL(url);return}URL.revokeObjectURL(p.url);Object.assign(p,{url,raw:img,img:fitOdd(img)});sync()}
+     catch{URL.revokeObjectURL(url);toast('Не удалось открыть фото. Старое осталось на месте.')}
+   };f.click()});
+   const h=button('↔ Обмен',()=>{if(block)return;const j=photos.indexOf(chosen);if(j>=0&&j!==i)swap(i,j);else{chosen=j===i?null:p;renderThumbs()}});
+   if(chosen===p){w.classList.add('drop');h.textContent='Отмена'}else if(chosen)h.textContent='Сюда';
+   let target,block=false,x,y;h.style.touchAction='none';
+   h.onpointerdown=e=>{block=false;x=e.clientX;y=e.clientY;h.setPointerCapture(e.pointerId)};
+   h.onpointermove=e=>{if(!h.hasPointerCapture(e.pointerId)||Math.hypot(x-e.clientX,y-e.clientY)<6)return;
+     block=true;target?.classList.remove('drop');target=D.elementFromPoint(e.clientX,e.clientY)?.closest('[data-photo]');target?.classList.add('drop')};
+   h.onpointerup=()=>{if(target){target.classList.remove('drop');swap(i,+target.dataset.photo);target=null}};
+   d.onpointerdown=e=>{if(e.target===d){x=e.clientX;y=e.clientY;block=false;d.setPointerCapture(e.pointerId)}};d.onpointermove=e=>{if(!d.hasPointerCapture(e.pointerId)||Math.hypot(x-e.clientX,y-e.clientY)<6)return;target?.classList.remove('drop');target=D.elementFromPoint(e.clientX,e.clientY)?.closest('[data-photo]');target?.classList.add('drop')};d.onpointerup=h.onpointerup;d.onpointercancel=h.onpointercancel=()=>{target?.classList.remove('drop');target=null}
+ };
+ const dialog=make('dialog');dialog.id='cardDialog';dialog.innerHTML=`
+ <div class="gridK"><div><canvas id="cardCv" width="1080" height="1440"></canvas>
+ <small id="gesture">Двигай фото пальцем, меняй масштаб двумя.</small></div>
+ <div class="fields"><strong id="cardLabel"></strong>
+ <label>Заголовок<textarea rows="2" id="cardA"></textarea></label>
+ <label>Текст или кодовое слово<textarea rows="3" id="cardB"></textarea></label>
+ <div id="posK" class="actions"><button>Сверху</button><button>Центр</button><button>Снизу</button></div>
+ <label>Положение текста<input id="ky" type="range" min="0" max="100"></label>
+ <label>Размер текста <output id="ksOut"></output><input id="ks" type="range" min="65" max="145"></label>
+ <label>Затемнение фото<input id="kd" type="range" min="0" max="85"></label>
+ <label id="zoomK">Масштаб фото<input id="kz" type="range" min="100" max="350"></label>
+ <label><input type="checkbox" id="kall"> Применить положение, размер и затемнение ко всей карусели</label>
+ <div id="cardWarn" role="status"></div></div></div>
+ <div class="actions bottom"><button id="cancelK">Отмена</button><button id="resetK">Сбросить</button><button id="commitCard">Применить</button></div>`;D.body.append(dialog);
+
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ function pair(k){return k==='slide'?['title','text']:k==='cover'?['main','accent']:['cta','word']}
+ function flexible(ctx,f,a,b){
+   const {st,p,k,n,total,opt:o,L}=f;
+   base(ctx,st,p);
+   const width=TW(p),face= L.sample||'inter',headline=F(face,L.sw||800),body=F('inter',500);
+   if(a.length+b.length>5000)return false;let rows=[],height=0,scale=(o.size||100)/100;
+   const code=k==='final'&&b&&!/\s/.test(b)&&b.length<=24&&!/\d{3}/.test(b)&&!b.startsWith('@');
+   for(;;){
+     rows=[];height=0;
+     function add(value,size,font,color,gap){
+       if(!value)return;
+       size=Math.round(size*scale);ctx.font=font(size);height+=gap*scale;
+       for(const para of value.split('\n')){
+         for(const line of wrap(ctx,para,width)){
+           let s='';
+           for(const ch of line){
+             if(s&&ctx.measureText(s+ch).width>width){emit(s);s=''}
+             s+=ch
+           }
+           if(s)emit(s)
+         }
+         function emit(t){height+=size;rows.push({t,font:font(size),y:height,color,size});height+=size*.24}
+       }
+     }
+     if(k==='slide')add(L.id==='bold'?'ШАГ '+n:String(n).padStart(2,'0'),L.id==='classic'?196:68,headline,st.accent,0);
+     add(a||(k==='final'?CTA_DEF:''),k==='cover'?100:k==='final'?86:74,headline,st.ink,0);
+     if(code)add('Напиши в комментариях слово',39,body,st.ink,32);
+     add(b,code?72:k==='cover'?66:k==='final'?48:40,code||k==='cover'?headline:body,code||k==='cover'?st.accent:st.ink,code?12:26);
+     if(height<=H-270||scale<.54)break;scale*=.95
+   }
+   if(height>H-270||rows.some(r=>r.size<23))return false;
+   const top=80+(H-270-height)*(o.pos??50)/100;
+   for(const r of rows){ctx.font=r.font;ctx.fillStyle=r.color;ctx.fillText(r.t,PAD,top+r.y)}
+   foot(ctx,st,n+1,total,F('inter',500));return true
+ }
+ const temp=make('canvas');temp.width=W;temp.height=H;
+ window.paintCard=(ctx,f)=>{
+   const {L,st,k,n,total,opt:o,data}=f,[u,v]=pair(k),a=data[u]||'',b=data[v]||'';
+   const old=PILL,g=GRAD;PILL=st.pill?st:null;GRAD=f.grad;ctx.save();
+   try{
+     let p=f.p;
+     if(p&&(o.zoom>100||o.x||o.y||o.dark)){
+       const t=temp.getContext('2d'),z=(o.zoom||100)/100,s=Math.max(W/p.width,H/p.height)*z,w=p.width*s,h=p.height*s;
+       t.clearRect(0,0,W,H);t.drawImage(p,(W-w)*(o.x??.62),(H-h)*(o.y??.5),w,h);
+       t.fillStyle='rgba(0,0,0,'+(o.dark||0)/100+')';t.fillRect(0,0,W,H);p=temp
+     }
+     let auto=(L.id==='classic'&&k==='slide')||o.pos!=null||o.size!=null||/\n/.test(a+b)||(k==='final'&&(/\s/.test(b)||b.length>24||/\d{3}/.test(b)||b.startsWith('@')))||(!L.ny&&(a.length>105||b.length>260));
+     if(!auto){
+       let overflow=false;const draw=ctx.fillText;
+       ctx.fillText=function(t,x,y,...args){
+         if(!L.ny&&String(t).length>2&&y>H-125&&y<H-93&&parseFloat(this.font.match(/[\d.]+px/)?.[0])>35)overflow=true;
+         if(!L.ny&&String(t).length>2&&y>H)overflow=true;if(!L.ny&&String(t).length>10&&!args.length&&this.measureText(t).width>W-PAD)overflow=true;
+         return draw.call(this,t,x,y,...args)
+       };
+       try{if(k==='cover')L.cover(ctx,st,data,p,total);
+       else if(k==='slide')L.slide(ctx,st,data,n,n+1,total,p);
+       else L.final(ctx,st,data,n+1,total,p)}
+       finally{delete ctx.fillText}
+       auto=overflow
+     }
+     if(auto&&!flexible(ctx,{...f,p},a,b))return false;
+     if(typeof trialMark==='function')trialMark(ctx);
+     return true
+   }finally{ctx.restore();GRAD=g;PILL=old}
+ };
+ let r,index,draft,original,saving=false;
+ const cv=$('cardCv'),cx=cv.getContext('2d'),pos=[...$('posK').children],pts=new Map();
+ function redraw(){
+   const [a,b]=pair(draft.k);draft.data[a]=$('cardA').value;draft.data[b]=$('cardB').value;
+   const ok=paintCard(cx,draft);
+   $('ksOut').textContent=$('ks').value+'%';
+   pos.forEach((el,i)=>el.classList.toggle('active',i*50===+$('ky').value));
+   $('cardWarn').textContent=!ok?'Текст не помещается. Сократи его или раздели на два слайда.':(draft.opt.pos!=null||draft.opt.size!=null)&&draft.L.id!=='classic'?'Для свободного размещения используется простой макет в цветах шаблона.':'';
+   $('commitCard').disabled=!ok||saving
+ }
+ function loadForm(){
+   const o=draft.opt;
+   $('ky').value=o.pos??50;$('ks').value=o.size??100;$('kz').value=o.zoom??100;$('kd').value=o.dark??0;
+   $('gesture').hidden=$('zoomK').hidden=!draft.p;redraw()
+ }
+ $('editCard').onclick=()=>{
+   r=results[vK];index=vN;original=r.frames[index];draft={...original,data:{...original.data},opt:{...original.opt}};
+   const [a,b]=pair(draft.k);$('cardA').value=draft.data[a]||'';$('cardB').value=draft.data[b]||'';
+   $('cardLabel').textContent='Слайд '+(index+1)+' из '+r.frames.length+' · '+r.look;
+   $('kall').checked=false;pts.clear();loadForm();dialog.showModal();dialog.scrollTop=0;
+ };
+ $('resetK').onclick=()=>{draft.opt={};loadForm()};
+ $('cancelK').onclick=()=>dialog.close();dialog.oncancel=e=>{if(saving)e.preventDefault()};
+ $('cardA').oninput=$('cardB').oninput=redraw;
+ for(const [id,key] of Object.entries({ky:'pos',ks:'size',kd:'dark',kz:'zoom'}))$(id).oninput=()=>{draft.opt[key]=+$(id).value;redraw()};
+ pos.forEach((el,i)=>el.onclick=()=>{$('ky').value=i*50;$('ky').oninput()});
+ const distance=()=>{const [a,b]=pts.values();return b?Math.hypot(a.x-b.x,a.y-b.y):0};
+ cv.onpointerdown=e=>{if(!draft.p||saving)return;cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
+ cv.onpointerup=cv.onpointercancel=e=>pts.delete(e.pointerId);
+ cv.onpointermove=e=>{
+   if(!pts.has(e.pointerId)||saving)return;
+   const prev=pts.get(e.pointerId),dist=distance(),o=draft.opt,p=draft.p;pts.set(e.pointerId,e);
+   if(dist){$('kz').value=clamp((o.zoom||100)*distance()/dist,100,350);o.zoom=+$('kz').value}
+   else{
+     const s=Math.max(W/p.width,H/p.height)*(o.zoom||100)/100;
+     o.x=clamp((o.x??.62)-(e.x-prev.x)*W/cv.clientWidth/Math.max(1,p.width*s-W),0,1);
+     o.y=clamp((o.y??.5)-(e.y-prev.y)*H/cv.clientHeight/Math.max(1,p.height*s-H),0,1)
+   }redraw()
+ };
+ $('commitCard').onclick=async()=>{
+   if(saving)return;saving=true;pts.clear();dialog.querySelectorAll('button,input,textarea').forEach(e=>e.disabled=true);
+   try{
+     const pending=[],all=$('kall').checked;
+     for(let i=0;i<r.frames.length;i++){
+       if(i!==index&&!all)continue;
+       const f=i===index?draft:{...r.frames[i],opt:{...r.frames[i].opt}};
+       if(i!==index)for(const k of ['pos','size','dark'])f.opt[k]=draft.opt[k];
+       if(!paintCard(cx,f))throw Error('Не помещается текст слайда '+(i+1)+'. Изменения не сохранены.');
+       const blob=await toBlob(cv);if(!blob)throw Error('Не удалось сохранить');pending.push({i,f,blob})
+     }
+     for(const {i,f,blob} of pending){
+       const old=r.urls[i],url=URL.createObjectURL(blob);if(r.vids)delete r.vids[i];r.frames[i]=f;r.blobs[i]=blob;r.urls[i]=url;
+       D.querySelectorAll('img').forEach(im=>{if(im.src===old)im.src=url});URL.revokeObjectURL(old);
+       if(!i){r.title=[f.data.main,f.data.accent].join(' ').trim();const h=$('list').children[vK]?.querySelector('h3');if(h?.firstChild?.nodeType===3)h.firstChild.nodeValue=r.title}
+     }
+     dialog.close();showV()
+   }catch(e){redraw();$('cardWarn').textContent=e.message}
+   finally{saving=false;dialog.querySelectorAll('button,input,textarea').forEach(e=>e.disabled=false)}
+ };
+}
+
+const html = await decrypt(b64(j.key), buf);
     store.set(code);
     if (location.search) history.replaceState(null, '', location.pathname);
-    document.open(); document.write(html); document.close();
+    document.open(); document.write((()=>{try{return upgradeCarousel(html)}catch(err){console.error(err);return html}})()); document.close();
   } catch (e) {
     if (auto) store.del();
     $('msg').style.color = 'var(--red)';
