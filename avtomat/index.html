@@ -105,6 +105,11 @@ async function openMachine(code, auto) {
 
  return html;
 }
+// Кнопки «Заменить» и «↔ Обмен» под фото: общий стиль .thumbs button уносил их вверх страницы.
+function fixPhotoButtons(html){
+ return html.split('#thumbs .th button.kt{padding').join('#thumbs .th button.kt{position:static;width:100%;height:auto;line-height:1.2;padding')
+  .split('Под каждым фото можно выбрать, на какой слайд его поставить.').join('Чтобы поменять фото местами, перетащи одно на другое или нажми «↔ Обмен».');
+}
 function cardModule(){
  const D=document,make=t=>D.createElement(t);
  const css=make('style');css.textContent=`
@@ -295,7 +300,7 @@ function cardModule(){
 const html = await decrypt(b64(j.key), buf);
     store.set(code);
     if (location.search) history.replaceState(null, '', location.pathname);
-    document.open(); document.write((()=>{try{return upgradeCarousel(html)}catch(err){console.error(err);return html}})()); document.close();
+    document.open(); document.write(fixPhotoButtons((()=>{try{return upgradeCarousel(html)}catch(err){console.error(err);return html}})())); document.close();
   } catch (e) {
     if (auto) store.del();
     $('msg').style.color = 'var(--red)';
