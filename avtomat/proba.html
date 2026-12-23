@@ -420,7 +420,7 @@ body{background-image:radial-gradient(color-mix(in srgb,var(--ink) 6%,transparen
           <button type="button" data-scope="all" aria-pressed="true">Фото на всех слайдах</button>
           <button type="button" data-scope="cover" aria-pressed="false">Только на обложке</button>
         </div>
-        <p class="hint" id="phHint" style="margin-top:4px">Фото идут по порядку: 1‑е на обложке, 2‑е на втором слайде и так далее. Под каждым фото можно выбрать, на какой слайд его поставить.</p>
+        <p class="hint" id="phHint" style="margin-top:4px">Фото идут по порядку: 1‑е на обложке, 2‑е на втором слайде и так далее. Чтобы поменять фото местами, перетащи одно на другое или нажми «↔ Обмен».</p>
         <div class="mode" id="modeBox">
           <button type="button" data-v="1" aria-pressed="true">1 вариант на текст</button>
           <button type="button" data-v="3" aria-pressed="false">3 варианта</button>
@@ -3704,7 +3704,7 @@ function renderThumbs(){const t=$('thumbs');t.innerHTML='';const mx=slotMax();
   opts.forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;if((p.slot||'')===v)o.selected=true;sel.appendChild(o);});
   sel.onchange=()=>{const v=sel.value;if(v)photos.forEach(q=>{if(q!==p&&q.slot===v)q.slot='';});p.slot=v;renderThumbs();refresh();stale();};
   if(p.slot)w.classList.add('pinned');w.appendChild(sel);photoTools(w,d,i);t.appendChild(w);});
-  const h=$('phHint');if(h)h.textContent=photos.some(p=>p.slot)?'Закреплённые фото встанут на выбранные слайды, фото на «Авто» заполнят свободные слайды по порядку.':'Фото идут по порядку: 1‑е на обложке, 2‑е на втором слайде и так далее. Под каждым фото можно выбрать, на какой слайд его поставить.';}
+  const h=$('phHint');if(h)h.textContent=photos.some(p=>p.slot)?'Закреплённые фото встанут на выбранные слайды, фото на «Авто» заполнят свободные слайды по порядку.':'Фото идут по порядку: 1‑е на обложке, 2‑е на втором слайде и так далее. Чтобы поменять фото местами, перетащи одно на другое или нажми «↔ Обмен».';}
 document.querySelectorAll('#scopeBox button').forEach(b=>b.onclick=()=>{scope=b.dataset.scope;document.querySelectorAll('#scopeBox button').forEach(x=>x.setAttribute('aria-pressed',x===b));refresh();});
 document.querySelectorAll('#modeBox button').forEach(b=>b.onclick=()=>{V=+b.dataset.v;document.querySelectorAll('#modeBox button').forEach(x=>x.setAttribute('aria-pressed',x===b));refresh();});
 $('trimExtra').onclick=()=>{const mx=parse(src.value).reduce((m,c)=>Math.max(m,c.slides.length+2),0);photos.splice(mx).forEach(p=>URL.revokeObjectURL(p.url));renderThumbs();refresh();};
@@ -3931,7 +3931,7 @@ function favBtn(){const b=$('zLay'),r=results[vK];if(!b||!r)return;const L=LAYOU
  const D=document,make=t=>D.createElement(t);
  const css=make('style');css.textContent=`
  #thumbs .th{width:88px;align-items:stretch}#thumbs .ti{width:100%;position:relative}
- #thumbs .th button.kt{padding:5px 2px;font:600 12px system-ui;border:0;border-radius:7px;background:#f3edf9;color:#372647;min-height:32px;touch-action:manipulation}
+ #thumbs .th button.kt{position:static;width:100%;height:auto;line-height:1.2;padding:5px 2px;font:600 12px system-ui;border:0;border-radius:7px;background:#f3edf9;color:#372647;min-height:32px;touch-action:manipulation}
  #thumbs .th.drop{outline:3px solid #bf57ab;border-radius:9px}
  #cardDialog{box-sizing:border-box;max-width:760px;width:96vw;max-height:94dvh;padding:16px;border:0;border-radius:20px;color:#342738;background:#fffaf7;font:15px system-ui;overscroll-behavior:contain}
  #cardDialog::backdrop{background:#151021c9}
